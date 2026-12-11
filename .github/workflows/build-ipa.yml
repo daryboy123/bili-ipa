@@ -7,17 +7,21 @@ jobs:
   build:
     runs-on: macos-latest
     steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
 
       - name: Initialize Capacitor Project
         run: |
           npm init -y
-          npm install @capacitor/core @capacitor/cli @capacitor/ios
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/ios@6
+          mkdir -p www
+          echo "<h1>Loading...</h1>" > www/index.html
           npx cap init "Bilibili" "com.custom.bilibili" --web-dir="www"
-          mkdir www && echo "<h1>Loading...</h1>" > www/index.html
           npx cap add ios
 
       - name: Configure Bilibili URL & WebView
