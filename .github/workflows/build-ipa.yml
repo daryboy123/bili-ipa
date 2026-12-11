@@ -1,4 +1,4 @@
-name: Build Ad-Free Bilibili IPA
+name: Build Ad-Free PAPALA IPA
 
 on:
   workflow_dispatch:
@@ -21,23 +21,23 @@ jobs:
           npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/ios@6
           mkdir -p www
           echo "<h1>Loading...</h1>" > www/index.html
-          npx cap init "Bilibili" "com.custom.bilibili" --web-dir="www"
+          npx cap init "PAPALA" "com.custom.papala" --web-dir="www"
           npx cap add ios
 
-      - name: Configure Bilibili URL & WebView
+      - name: Configure PAPALA URL & WebView
         run: |
           cat << 'EOF' > capacitor.config.json
           {
-            "appId": "com.custom.bilibili",
-            "appName": "Bilibili",
+            "appId": "com.custom.papala",
+            "appName": "PAPALA",
             "webDir": "www",
             "server": {
-              "url": "https://bilibili.com",
+              "url": "https://www.papalah.com",
               "cleartext": true,
               "allowNavigation": [
-                "*.bilibili.com",
-                "*.hdslb.com",
-                "*.bilivideo.com"
+                "*.papalah.com",
+                "www.papalah.com",
+                "papalah.com"
               ]
             },
             "ios": {
@@ -140,10 +140,10 @@ jobs:
         run: |
           mkdir -p Payload
           cp -r $PWD/build/App.xcarchive/Products/Applications/App.app Payload/
-          zip -r Bilibili-AdFree-Unsigned.ipa Payload
+          zip -r PAPALA-AdFree-Unsigned.ipa Payload
 
       - name: Upload IPA Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Bilibili-AdFree-IPA
-          path: Bilibili-AdFree-Unsigned.ipa
+          name: PAPALA-AdFree-IPA
+          path: PAPALA-AdFree-Unsigned.ipa
