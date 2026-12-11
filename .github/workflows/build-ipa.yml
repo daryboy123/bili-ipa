@@ -1,0 +1,69 @@
+name: Build Bilibili IPA
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Initialize Capacitor Project
+        run: |
+          npm init -y
+          npm install @capacitor/core @capacitor/cli @capacitor/ios
+          npx cap init "Bilibili" "com.custom.bilibili" --web-dir="www"
+          mkdir www && echo "<h1>Loading...</h1>" > www/index.html
+          npx cap add ios
+
+      - name: Configure Bilibili URL & WebView
+        run: |
+          cat << 'EOF' > capacitor.config.json
+          {
+            "appId": "com.custom.bilibili",
+            "appName": "Bilibili",
+            "webDir": "www",
+            "server": {
+              "url": "https://bilibili.com",
+              "cleartext": true,
+              "allowNavigation": [
+                "*.bilibili.com",
+                "*.hdslb.com",
+                "*.bilivideo.com"
+              ]
+            },
+            "ios": {
+              "contentInset": "always",
+              "preferredContentMode": "mobile"
+            }
+          }
+          EOF
+          npx cap sync ios
+
+      - name: Build Xcode Archive (Unsigned)
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -archivePath $PWD/build/App.xcarchive \
+            archive \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Package Unsigned IPA
+        run: |
+          mkdir -p Payload
+          cp -r $PWD/build/App.xcarchive/Products/Applications/App.app Payload/
+          zip -r Bilibili-Unsigned.ipa Payload
+
+      - name: Upload IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Bilibili-IPA
+          path: Bilibili-Unsigned.ipa
