@@ -1,4 +1,4 @@
-name: Build Bilibili IPA
+name: Build Ad-Free Bilibili IPA
 
 on:
   workflow_dispatch:
@@ -48,6 +48,79 @@ jobs:
           EOF
           npx cap sync ios
 
+      - name: Inject Ad-Block CSS & JS into iOS WebView
+        run: |
+          cat << 'EOF' > ios/App/App/AppDelegate.swift
+          import UIKit
+          import WebKit
+          import Capacitor
+
+          class AdBlockBridgeViewController: CAPBridgeViewController {
+              override func viewDidLoad() {
+                  super.viewDidLoad()
+                  let adBlockScript = """
+                  (function() {
+                      const css = `
+                          .m-navbar-open-app, .launch-app-btn, .open-app-btn, .bili-app-card,
+                          .ad-card, .banner-ad, .bottom-open-app, .fixed-open-app,
+                          .download-app-tip, .openapp-dialog, .m-video-season-new-openapp,
+                          [class*="open-app"], [class*="launch-app"], [class*="ad-report"] {
+                              display: none !important;
+                              visibility: hidden !important;
+                              height: 0 !important;
+                              opacity: 0 !important;
+                              pointer-events: none !important;
+                          }
+                      `;
+                      const injectStyle = () => {
+                          if (!document.getElementById('custom-adblock-style')) {
+                              const style = document.createElement('style');
+                              style.id = 'custom-adblock-style';
+                              style.textContent = css;
+                              (document.head || document.documentElement).appendChild(style);
+                          }
+                      };
+                      injectStyle();
+                      const observer = new MutationObserver(() => {
+                          injectStyle();
+                          document.querySelectorAll('a[href^="bilibili://"]').forEach(el => {
+                              el.removeAttribute('href');
+                          });
+                      });
+                      observer.observe(document.documentElement, { childList: true, subtree: true });
+                  })();
+                  """
+                  let userScript = WKUserScript(
+                      source: adBlockScript,
+                      injectionTime: .atDocumentStart,
+                      forMainFrameOnly: false
+                  )
+                  self.webView?.configuration.userContentController.addUserScript(userScript)
+              }
+          }
+
+          @UIApplicationMain
+          class AppDelegate: UIResponder, UIApplicationDelegate {
+              var window: UIWindow?
+
+              func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+                  let vc = AdBlockBridgeViewController()
+                  self.window = UIWindow(frame: UIScreen.main.bounds)
+                  self.window?.rootViewController = vc
+                  self.window?.makeKeyAndVisible()
+                  return true
+              }
+
+              func application(_ app: UIApplication, open url: URL, options: [UIApplication.OpenURLOptionsKey: Any] = [:]) -> Bool {
+                  return ApplicationDelegateProxy.shared.application(app, open: url, options: options)
+              }
+
+              func application(_ application: UIApplication, continue userActivity: NSUserActivity, restorationHandler: @escaping ([UIUserActivityRestoring]?) -> Void) -> Bool {
+                  return ApplicationDelegateProxy.shared.application(application, continue: userActivity, restorationHandler: restorationHandler)
+              }
+          }
+          EOF
+
       - name: Build Xcode Archive (Unsigned)
         run: |
           xcodebuild -workspace ios/App/App.xcworkspace \
@@ -67,10 +140,10 @@ jobs:
         run: |
           mkdir -p Payload
           cp -r $PWD/build/App.xcarchive/Products/Applications/App.app Payload/
-          zip -r Bilibili-Unsigned.ipa Payload
+          zip -r Bilibili-AdFree-Unsigned.ipa Payload
 
       - name: Upload IPA Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Bilibili-IPA
-          path: Bilibili-Unsigned.ipa
+          name: Bilibili-AdFree-IPA
+          path: Bilibili-AdFree-Unsigned.ipa
